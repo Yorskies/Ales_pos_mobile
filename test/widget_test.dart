@@ -9,6 +9,7 @@ class _InMemoryStorage extends SecureStorageService {
   String? _token;
   String? _baseUrl;
   String? _themeMode;
+  bool _biometricEnabled = false;
 
   @override
   Future<String?> readToken() async => _token;
@@ -30,6 +31,13 @@ class _InMemoryStorage extends SecureStorageService {
 
   @override
   Future<void> saveThemeMode(String mode) async => _themeMode = mode;
+
+  @override
+  Future<bool> readBiometricEnabled() async => _biometricEnabled;
+
+  @override
+  Future<void> saveBiometricEnabled(bool enabled) async =>
+      _biometricEnabled = enabled;
 }
 
 void main() {

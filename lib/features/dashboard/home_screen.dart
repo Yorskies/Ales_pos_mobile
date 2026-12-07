@@ -5,6 +5,8 @@ import 'package:mobile_pos/core/utils/formatters.dart';
 import 'package:mobile_pos/core/widgets/empty_error_view.dart';
 import 'package:mobile_pos/core/widgets/kpi_card.dart';
 import 'package:mobile_pos/core/widgets/sync_status_banner.dart';
+import 'package:mobile_pos/features/analytics/analytics_models.dart';
+import 'package:mobile_pos/features/daily_recap/daily_recap_screen.dart';
 import 'package:mobile_pos/features/dashboard/dashboard_models.dart';
 import 'package:mobile_pos/features/dashboard/dashboard_provider.dart';
 import 'package:mobile_pos/features/transactions/transaction_detail_sheet.dart';
@@ -221,6 +223,16 @@ class _DashboardContent extends StatelessWidget {
           ],
         ),
 
+        const SizedBox(height: 14),
+        _PaymentMethodsTodayCard(
+          methods: summary.perMetodeBayarHariIni,
+          onOpenDailyRecap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const DailyRecapScreen(),
+            ),
+          ),
+        ),
+
         if (stock != null) ...[
           const SizedBox(height: 14),
           _StockAlertSummaryCard(
@@ -247,6 +259,131 @@ class _DashboardContent extends StatelessWidget {
 
         _RecentTransactionsCard(transactions: summary.recentTransactions),
       ],
+    );
+  }
+}
+
+class _PaymentMethodsTodayCard extends StatelessWidget {
+  const _PaymentMethodsTodayCard({
+    required this.methods,
+    required this.onOpenDailyRecap,
+  });
+
+  final List<PaymentMethodStat> methods;
+  final VoidCallback onOpenDailyRecap;
+
+  @override
+  Widget build(BuildContext context) {
+    final atlas = AtlasColors.of(context);
+
+    return InkWell(
+      onTap: onOpenDailyRecap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: atlas.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: atlas.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.account_balance_outlined,
+                  size: 15,
+                  color: atlas.accentBlue,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'UANG PER METODE HARI INI',
+                    style: AppTheme.sectionLabel(atlas),
+                  ),
+                ),
+                Text(
+                  'Rekap Harian',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: atlas.accentBlue,
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: atlas.accentBlue,
+                ),
+              ],
+            ),
+            if (methods.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  for (var i = 0; i < methods.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: atlas.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: atlas.borderSubtle),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              methods[i].metode,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: atlas.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              formatRupiah(methods[i].jumlah),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.monoStyle.copyWith(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: atlas.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              methods[i].jumlahPelunasan > 0
+                                  ? '${methods[i].transaksi}n · ${methods[i].jumlahPelunasan}p'
+                                  : '${methods[i].transaksi} nota',
+                              style: AppTheme.monoStyle.copyWith(
+                                fontSize: 9,
+                                color: atlas.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ] else ...[
+              const SizedBox(height: 6),
+              Text(
+                'Ketuk untuk lihat rincian kas, non-tunai, dan status tutup kasir.',
+                style: TextStyle(fontSize: 11, color: atlas.textSecondary),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -435,6 +572,14 @@ class _RecentTransactionsCard extends StatelessWidget {
                         color: badgeColor,
                         mono: true,
                       ),
+                      if (trx.metode.toLowerCase() != 'tunai') ...[
+                        const SizedBox(width: 6),
+                        AtlasBadge(
+                          label: trx.metode.toUpperCase(),
+                          color: atlas.accentBlue,
+                          mono: true,
+                        ),
+                      ],
                       const SizedBox(width: 8),
                       Text(
                         '@${trx.kasir}',

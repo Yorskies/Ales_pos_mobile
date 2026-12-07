@@ -1,4 +1,5 @@
 import 'package:mobile_pos/core/utils/formatters.dart';
+import 'package:mobile_pos/features/analytics/analytics_models.dart';
 import 'package:mobile_pos/features/auth/auth_models.dart';
 
 class RecentTransaction {
@@ -11,6 +12,7 @@ class RecentTransaction {
     required this.waktu,
     required this.tipe,
     required this.lunas,
+    this.metode = 'Tunai',
   });
 
   final String id;
@@ -21,10 +23,12 @@ class RecentTransaction {
   final String waktu;
   final String tipe;
   final bool lunas;
+  final String metode;
 
   bool get isTunai => tipe.toLowerCase() == 'tunai';
 
   factory RecentTransaction.fromJson(Map<String, dynamic> json) {
+    final rawMetode = json['metode']?.toString().trim();
     return RecentTransaction(
       id: json['id']?.toString() ?? '',
       noBukti: json['no_bukti']?.toString() ?? '-',
@@ -38,6 +42,7 @@ class RecentTransaction {
       waktu: json['waktu']?.toString() ?? '',
       tipe: json['tipe']?.toString() ?? 'Tunai',
       lunas: json['lunas'] == true,
+      metode: (rawMetode != null && rawMetode.isNotEmpty) ? rawMetode : 'Tunai',
     );
   }
 }
@@ -51,6 +56,7 @@ class DashboardSummary {
     required this.totalPiutangTertunda,
     required this.jumlahFakturTertunda,
     required this.recentTransactions,
+    this.perMetodeBayarHariIni = const [],
   });
 
   final double totalPenjualanHariIni;
@@ -60,9 +66,11 @@ class DashboardSummary {
   final double totalPiutangTertunda;
   final int jumlahFakturTertunda;
   final List<RecentTransaction> recentTransactions;
+  final List<PaymentMethodStat> perMetodeBayarHariIni;
 
   factory DashboardSummary.fromJson(Map<String, dynamic> json) {
     final rawRecent = (json['recent_transactions'] as List?) ?? const [];
+    final rawMethods = (json['per_metode_bayar_hari_ini'] as List?) ?? const [];
     return DashboardSummary(
       totalPenjualanHariIni: asDouble(json['total_penjualan_hari_ini']),
       penyesuaianReturHariIni: asDouble(json['penyesuaian_retur_hari_ini']),
@@ -73,6 +81,10 @@ class DashboardSummary {
       recentTransactions: rawRecent
           .whereType<Map>()
           .map((e) => RecentTransaction.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      perMetodeBayarHariIni: rawMethods
+          .whereType<Map>()
+          .map((e) => PaymentMethodStat.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
     );
   }

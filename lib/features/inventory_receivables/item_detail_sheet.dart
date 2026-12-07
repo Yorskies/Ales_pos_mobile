@@ -5,6 +5,7 @@ import 'package:mobile_pos/core/utils/formatters.dart';
 import 'package:mobile_pos/core/widgets/empty_error_view.dart';
 import 'package:mobile_pos/features/inventory_receivables/stock_receivables_models.dart';
 import 'package:mobile_pos/features/inventory_receivables/stock_receivables_provider.dart';
+import 'package:mobile_pos/features/transactions/transaction_detail_sheet.dart';
 
 final _itemDetailProvider =
     FutureProvider.autoDispose.family<InventoryItem, String>((ref, id) {
@@ -348,10 +349,217 @@ class _ItemDetailContent extends ConsumerWidget {
                           ),
                       ],
                     ),
+                  const SizedBox(height: 18),
+                  _ItemSalesTraceSection(itemId: item.idItem),
                 ],
               );
             },
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ItemSalesTraceSection extends ConsumerStatefulWidget {
+  const _ItemSalesTraceSection({required this.itemId});
+
+  final String itemId;
+
+  @override
+  ConsumerState<_ItemSalesTraceSection> createState() =>
+      _ItemSalesTraceSectionState();
+}
+
+class _ItemSalesTraceSectionState
+    extends ConsumerState<_ItemSalesTraceSection> {
+  int _days = 30;
+
+  @override
+  Widget build(BuildContext context) {
+    final atlas = AtlasColors.of(context);
+    final traceAsync = ref.watch(
+      itemSalesTraceProvider((itemId: widget.itemId, days: _days)),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'RIWAYAT PENJUALAN BARANG',
+                style: AppTheme.sectionLabel(atlas),
+              ),
+            ),
+            for (final d in const [7, 30, 90]) ...[
+              if (d != 7) const SizedBox(width: 4),
+              InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: () => setState(() => _days = d),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _days == d
+                        ? atlas.accentBlue.withValues(alpha: 0.16)
+                        : atlas.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: _days == d
+                          ? atlas.accentBlue.withValues(alpha: 0.45)
+                          : atlas.border,
+                    ),
+                  ),
+                  child: Text(
+                    '${d}h',
+                    style: AppTheme.monoStyle.copyWith(
+                      fontSize: 10,
+                      fontWeight:
+                          _days == d ? FontWeight.w700 : FontWeight.w500,
+                      color: _days == d
+                          ? atlas.accentBlue
+                          : atlas.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 8),
+        traceAsync.when(
+          loading: () => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            child: Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: atlas.accentBlue,
+                ),
+              ),
+            ),
+          ),
+          error: (err, _) => Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: atlas.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: atlas.border),
+            ),
+            child: Text(
+              'Gagal memuat riwayat penjualan: $err',
+              style: TextStyle(fontSize: 11, color: atlas.danger),
+            ),
+          ),
+          data: (rows) {
+            if (rows.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: atlas.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: atlas.border),
+                ),
+                child: Text(
+                  'Belum ada penjualan barang ini dalam $_days hari terakhir.',
+                  style: TextStyle(fontSize: 12, color: atlas.textSecondary),
+                ),
+              );
+            }
+
+            return Container(
+              decoration: BoxDecoration(
+                color: atlas.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: atlas.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: rows.length,
+                separatorBuilder: (_, _) =>
+                    Divider(height: 1, color: atlas.borderSubtle),
+                itemBuilder: (context, index) {
+                  final row = rows[index];
+                  return InkWell(
+                    onTap: row.idPenjualan.isEmpty
+                        ? null
+                        : () => showTransactionDetailSheet(
+                              context,
+                              transactionId: row.idPenjualan,
+                            ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  row.namaCustomer,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: atlas.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${row.nomorFaktur} · @${row.kasir} · ${formatDateTime(row.tanggal)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.monoStyle.copyWith(
+                                    fontSize: 10,
+                                    color: atlas.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              AtlasBadge(
+                                label:
+                                    '${formatQty(row.jumlah)} ${row.satuan}',
+                                color: atlas.accentBlue,
+                                mono: true,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                formatRupiah(row.totalPenjualan),
+                                style: AppTheme.monoStyle.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: atlas.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            );
+          },
         ),
       ],
     );

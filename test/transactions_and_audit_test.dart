@@ -69,7 +69,7 @@ void main() {
         };
         return switch (options.path) {
           '/reports/transactions' => ResponseBody.fromString(
-              '{"success":true,"data":[{"ID_Penjualan":"p1","NomorFaktur":"INV-10","Tanggal":"2026-12-06 10:00:00","NamaCustomer":"Pak Eko","Usern":"kasir1","TotalPenjualan":"200000","TotalPiutang":"50000","Cash":"0","Profit":"40000.00","item_preview":{"lines":[{"nama":"Pupuk NPK","kode":"NPK","jumlah":2,"satuan":"SAK","tipe":null,"cocok":true}],"total_lines":3,"hidden_count":2}}],"meta":{"current_page":1,"last_page":2,"per_page":20,"total":25}}',
+              '{"success":true,"data":[{"ID_Penjualan":"p1","NomorFaktur":"INV-10","Tanggal":"2026-12-06 10:00:00","NamaCustomer":"Pak Eko","Usern":"kasir1","TotalPenjualan":"200000","TotalPiutang":"50000","Cash":"0","MetodeBayar":"QRIS","NoReferensi":"QR-771","Profit":"40000.00","item_preview":{"lines":[{"nama":"Pupuk NPK","kode":"NPK","jumlah":2,"satuan":"SAK","tipe":null,"cocok":true}],"total_lines":3,"hidden_count":2}}],"meta":{"current_page":1,"last_page":2,"per_page":20,"total":25}}',
               200,
               headers: headers,
             ),
@@ -97,9 +97,12 @@ void main() {
       final sales = await repo.fetchTransactions(
         search: 'NPK',
         hasDebtOnly: true,
+        metode: 'QRIS',
         date: date,
       );
       expect(sales.items.single.nomorFaktur, 'INV-10');
+      expect(sales.items.single.metodeBayar, 'QRIS');
+      expect(sales.items.single.noReferensi, 'QR-771');
       expect(sales.items.single.marginPct, closeTo(20.0, 0.01));
       expect(sales.items.single.itemPreview?.hiddenCount, 2);
       expect(sales.hasMore, isTrue);
@@ -107,6 +110,7 @@ void main() {
       final salesReq = adapter.requests[0];
       expect(salesReq.queryParameters['search'], 'NPK');
       expect(salesReq.queryParameters['has_debt'], 'true');
+      expect(salesReq.queryParameters['metode'], 'QRIS');
       expect(salesReq.queryParameters['year'], 2026);
       expect(salesReq.queryParameters['month'], 12);
       expect(salesReq.queryParameters['day'], 6);
@@ -123,6 +127,7 @@ void main() {
       );
       expect(logs.items.single.actionLabel, 'Dihapus');
       expect(logs.items.single.entityTypeLabel, 'Transaksi Penjualan');
+      expect(auditEntityLabels['tutup_kasir'], 'Tutup Kasir');
       expect(adapter.requests[2].queryParameters['start_date'], '2026-12-06');
       expect(adapter.requests[2].queryParameters['end_date'], '2026-12-06');
     });

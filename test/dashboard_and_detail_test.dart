@@ -4,6 +4,7 @@ import 'package:mobile_pos/core/network/api_client.dart';
 import 'package:mobile_pos/core/utils/formatters.dart';
 import 'package:mobile_pos/core/widgets/sync_status_banner.dart';
 import 'package:mobile_pos/features/auth/auth_models.dart';
+import 'package:mobile_pos/features/daily_recap/daily_recap_models.dart';
 import 'package:mobile_pos/features/dashboard/dashboard_repository.dart';
 import 'package:mobile_pos/features/transactions/transaction_detail_models.dart';
 
@@ -143,7 +144,7 @@ void main() {
         };
         return switch (options.path) {
           '/dashboard/summary' => ResponseBody.fromString(
-              '{"success":true,"data":{"total_penjualan_hari_ini":500000,"penyesuaian_retur_hari_ini":0,"total_transaksi_hari_ini":4,"total_pelanggan":20,"total_piutang_tertunda":150000,"jumlah_faktur_tertunda":2,"recent_transactions":[{"id":"1","no_bukti":"INV-1","nama_pelanggan":"UMUM","nominal":125000,"kasir":"admin","waktu":"2026-12-06 09:00:00","tipe":"Tunai","lunas":false}]}}',
+              '{"success":true,"data":{"total_penjualan_hari_ini":500000,"penyesuaian_retur_hari_ini":0,"total_transaksi_hari_ini":4,"per_metode_bayar_hari_ini":[{"metode":"Tunai","penjualan":300000,"pelunasan":50000,"jumlah":350000,"transaksi":3,"jumlah_pelunasan":1},{"metode":"Transfer","penjualan":200000,"pelunasan":0,"jumlah":200000,"transaksi":1,"jumlah_pelunasan":0}],"total_pelanggan":20,"total_piutang_tertunda":150000,"jumlah_faktur_tertunda":2,"recent_transactions":[{"id":"1","no_bukti":"INV-1","nama_pelanggan":"UMUM","nominal":125000,"kasir":"admin","waktu":"2026-12-06 09:00:00","tipe":"Tunai","metode":"Transfer","lunas":false}]}}',
               200,
               headers: headers,
             ),
@@ -176,6 +177,10 @@ void main() {
 
       expect(data.summary.totalPenjualanHariIni, 500000);
       expect(data.summary.recentTransactions.single.noBukti, 'INV-1');
+      expect(data.summary.recentTransactions.single.metode, 'Transfer');
+      expect(data.summary.perMetodeBayarHariIni.length, 2);
+      expect(data.summary.perMetodeBayarHariIni[0].pelunasan, 50000);
+      expect(data.summary.perMetodeBayarHariIni[0].jumlahPelunasan, 1);
       expect(data.todayFinance?.grossProfit, 100000);
       expect(data.stockAlerts?.habis, 3);
       expect(data.syncStatus?.isCloudMirror, isTrue);
@@ -184,6 +189,94 @@ void main() {
           .firstWhere((r) => r.path == '/reports/business-audit');
       expect(auditReq.queryParameters['period'], 'today');
       expect(auditReq.queryParameters['refresh'], '1');
+    });
+  });
+
+  group('DailyRecapData', () {
+    test('mem-parsing rincian non-tunai, tutup kasir, dan deteksi perubahan', () {
+      final recap = DailyRecapData.fromJson({
+        'date': '2026-12-07',
+        'ringkasan': {
+          'transaksi': 5,
+          'omzet_nota': 750000,
+          'piutang_baru': 100000,
+          'nota_diubah': 1,
+        },
+        'per_metode': [
+          {
+            'metode': 'Tunai',
+            'penjualan': 400000,
+            'pelunasan': 50000,
+            'tukar_tambah': 0,
+            'retur_keluar': 20000,
+            'bersih': 430000,
+          },
+          {
+            'metode': 'Transfer',
+            'penjualan': 250000,
+            'pelunasan': 0,
+            'tukar_tambah': 0,
+            'retur_keluar': 0,
+            'bersih': 250000,
+          },
+        ],
+        'total': {
+          'penjualan': 650000,
+          'pelunasan': 50000,
+          'tukar_tambah': 0,
+          'retur_keluar': 20000,
+          'bersih': 680000,
+        },
+        'per_kasir': [
+          {
+            'kasir': 'kasir1',
+            'transaksi': 5,
+            'Tunai': 430000,
+            'Transfer': 250000,
+            'QRIS': 0,
+            'bersih': 680000,
+          },
+        ],
+        'rincian_non_tunai': [
+          {
+            'sumber': 'penjualan',
+            'id': 'p2',
+            'nomor': 'INV-02',
+            'waktu': '2026-12-07 10:15:00',
+            'pelanggan': 'Pak Joko',
+            'kasir': 'kasir1',
+            'metode': 'Transfer',
+            'no_referensi': 'BCA-9988',
+            'jumlah': 250000,
+          },
+        ],
+        'penutupan': {
+          'modal_awal': 200000,
+          'tunai_dihitung': 625000,
+          'tunai_sistem': 430000,
+          'selisih': -5000,
+          'catatan': 'Kurang receh',
+          'closed_by': 'admin',
+          'updated_at': '2026-12-07 17:00:00',
+          'berubah_sejak_tutup': true,
+        },
+        'perubahan': [
+          {
+            'aksi': 'update',
+            'nomor': 'INV-01',
+            'oleh': 'admin',
+            'waktu': '2026-12-07 17:10:00',
+          },
+        ],
+      });
+
+      expect(recap.total.bersih, 680000);
+      expect(recap.rincianNonTunai.single.noReferensi, 'BCA-9988');
+      expect(recap.rincianNonTunai.single.isPenjualan, isTrue);
+      expect(recap.penutupan?.kasSeharusnya, 630000);
+      expect(recap.penutupan?.selisih, -5000);
+      expect(recap.penutupan?.berubahSejakTutup, isTrue);
+      expect(recap.perubahan.single.nomor, 'INV-01');
     });
   });
 }

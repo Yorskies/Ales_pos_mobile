@@ -318,10 +318,12 @@ class _SalesSubTabState extends ConsumerState<_SalesSubTab> {
                   children: [
                     _FilterPill(
                       label: 'Semua',
-                      selected: !state.hasDebtOnly,
-                      onTap: () => ref
-                          .read(salesListProvider.notifier)
-                          .setHasDebtOnly(false),
+                      selected: !state.hasDebtOnly && state.metode == null,
+                      onTap: () {
+                        final notifier = ref.read(salesListProvider.notifier);
+                        if (state.hasDebtOnly) notifier.setHasDebtOnly(false);
+                        if (state.metode != null) notifier.setMetode(null);
+                      },
                     ),
                     const SizedBox(width: 8),
                     _FilterPill(
@@ -329,8 +331,18 @@ class _SalesSubTabState extends ConsumerState<_SalesSubTab> {
                       selected: state.hasDebtOnly,
                       onTap: () => ref
                           .read(salesListProvider.notifier)
-                          .setHasDebtOnly(true),
+                          .setHasDebtOnly(!state.hasDebtOnly),
                     ),
+                    for (final m in const ['Tunai', 'Transfer', 'QRIS']) ...[
+                      const SizedBox(width: 8),
+                      _FilterPill(
+                        label: m,
+                        selected: state.metode == m,
+                        onTap: () => ref
+                            .read(salesListProvider.notifier)
+                            .setMetode(state.metode == m ? null : m),
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     _FilterPill(
                       icon: Icons.calendar_today_outlined,
@@ -532,6 +544,14 @@ class _SalesCard extends StatelessWidget {
             Row(
               children: [
                 AtlasBadge(label: badgeLabel, color: badgeColor, mono: true),
+                if (tx.metodeBayar.toLowerCase() != 'tunai') ...[
+                  const SizedBox(width: 6),
+                  AtlasBadge(
+                    label: tx.metodeBayar.toUpperCase(),
+                    color: atlas.accentBlue,
+                    mono: true,
+                  ),
+                ],
                 if (tx.totalPiutang > 0) ...[
                   const SizedBox(width: 6),
                   Text(
@@ -553,6 +573,18 @@ class _SalesCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (tx.noReferensi.isNotEmpty) ...[
+              const SizedBox(height: 5),
+              Text(
+                'Ref: ${tx.noReferensi}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.monoStyle.copyWith(
+                  fontSize: 10,
+                  color: atlas.textMuted,
+                ),
+              ),
+            ],
           ],
         ),
       ),

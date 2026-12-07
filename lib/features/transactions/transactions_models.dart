@@ -64,6 +64,8 @@ class TransactionRow {
     required this.totalPiutang,
     required this.isCash,
     required this.profit,
+    this.metodeBayar = 'Tunai',
+    this.noReferensi = '',
     this.itemPreview,
   });
 
@@ -76,6 +78,8 @@ class TransactionRow {
   final double totalPiutang;
   final bool isCash;
   final double profit;
+  final String metodeBayar;
+  final String noReferensi;
   final ItemPreview? itemPreview;
 
   bool get isLunas => !isCash && totalPiutang <= 0;
@@ -85,6 +89,7 @@ class TransactionRow {
 
   factory TransactionRow.fromJson(Map<String, dynamic> json) {
     final rawPreview = json['item_preview'];
+    final rawMetode = json['MetodeBayar']?.toString().trim();
     return TransactionRow(
       id: json['ID_Penjualan']?.toString() ?? '',
       nomorFaktur: json['NomorFaktur']?.toString() ?? '-',
@@ -99,6 +104,9 @@ class TransactionRow {
       totalPiutang: asDouble(json['TotalPiutang']),
       isCash: json['Cash']?.toString().trim() == '1',
       profit: asDouble(json['Profit']),
+      metodeBayar:
+          (rawMetode != null && rawMetode.isNotEmpty) ? rawMetode : 'Tunai',
+      noReferensi: json['NoReferensi']?.toString().trim() ?? '',
       itemPreview: rawPreview is Map
           ? ItemPreview.fromJson(Map<String, dynamic>.from(rawPreview))
           : null,
@@ -291,6 +299,7 @@ const Map<String, String> auditEntityLabels = {
   'supplier': 'Supplier',
   'retur': 'Retur / Tukar',
   'piutang': 'Pelunasan Piutang',
+  'tutup_kasir': 'Tutup Kasir',
   'user': 'Pengguna',
 };
 

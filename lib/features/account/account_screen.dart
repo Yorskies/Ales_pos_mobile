@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_pos/core/config/app_config.dart';
+import 'package:mobile_pos/core/security/app_lock_provider.dart';
 import 'package:mobile_pos/core/theme/app_theme.dart';
 import 'package:mobile_pos/core/theme/theme_provider.dart';
 import 'package:mobile_pos/core/utils/formatters.dart';
@@ -206,6 +207,7 @@ class AccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
+    final lock = ref.watch(appLockProvider);
     final themeMode = ref.watch(themeModeProvider);
     final overviewAsync = ref.watch(_accountOverviewProvider);
     final atlas = AtlasColors.of(context);
@@ -443,6 +445,59 @@ class AccountScreen extends ConsumerWidget {
                         activeThumbColor: atlas.accentBlue,
                         onChanged: (_) =>
                             ref.read(themeModeProvider.notifier).toggle(),
+                      ),
+                    ],
+                  ),
+                  Divider(height: 20, color: atlas.borderSubtle),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.fingerprint_rounded,
+                        size: 18,
+                        color: atlas.textSecondary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Kunci Biometrik',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: atlas.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              !lock.supported
+                                  ? 'Tidak didukung di perangkat ini'
+                                  : (lock.enabled
+                                      ? 'Aktif (sidik jari / PIN perangkat)'
+                                      : 'Kunci otomatis saat aplikasi ditutup'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: atlas.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: lock.enabled,
+                        activeThumbColor: atlas.accentBlue,
+                        onChanged: (!lock.supported || lock.isAuthenticating)
+                            ? null
+                            : (next) async {
+                                final err = await ref
+                                    .read(appLockProvider.notifier)
+                                    .setEnabled(next);
+                                if (context.mounted && err != null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(err)),
+                                  );
+                                }
+                              },
                       ),
                     ],
                   ),

@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:mobile_pos/core/theme/app_theme.dart';
 import 'package:mobile_pos/core/utils/formatters.dart';
 import 'package:mobile_pos/core/widgets/empty_error_view.dart';
 import 'package:mobile_pos/core/widgets/kpi_card.dart';
 import 'package:mobile_pos/features/inventory_receivables/customer_debt_detail_sheet.dart';
 import 'package:mobile_pos/features/inventory_receivables/item_detail_sheet.dart';
+import 'package:mobile_pos/features/inventory_receivables/purchase_detail_sheet.dart';
 import 'package:mobile_pos/features/inventory_receivables/stock_receivables_models.dart';
 import 'package:mobile_pos/features/inventory_receivables/stock_receivables_provider.dart';
 import 'package:mobile_pos/features/transactions/transactions_provider.dart';
@@ -35,7 +37,7 @@ class _StockReceivablesScreenState extends State<StockReceivablesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Stok & Piutang',
+                'Stok, Piutang & Beli',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -54,14 +56,19 @@ class _StockReceivablesScreenState extends State<StockReceivablesScreen> {
                 child: Row(
                   children: [
                     _SegmentButton(
-                      label: 'Stok & Peringatan',
+                      label: 'Stok',
                       active: _subTab == 0,
                       onTap: () => setState(() => _subTab = 0),
                     ),
                     _SegmentButton(
-                      label: 'Piutang Pelanggan',
+                      label: 'Piutang',
                       active: _subTab == 1,
                       onTap: () => setState(() => _subTab = 1),
+                    ),
+                    _SegmentButton(
+                      label: 'Pembelian',
+                      active: _subTab == 2,
+                      onTap: () => setState(() => _subTab = 2),
                     ),
                   ],
                 ),
@@ -70,7 +77,11 @@ class _StockReceivablesScreenState extends State<StockReceivablesScreen> {
           ),
         ),
         Expanded(
-          child: _subTab == 0 ? const _StockSubTab() : const _ReceivablesSubTab(),
+          child: switch (_subTab) {
+            0 => const _StockSubTab(),
+            1 => const _ReceivablesSubTab(),
+            _ => const _PurchasesSuppliersSubTab(),
+          },
         ),
       ],
     );
@@ -704,6 +715,17 @@ class _ReceivablesSubTabState extends ConsumerState<_ReceivablesSubTab> {
             ),
           ),
 
+          if (!_showHistory && debtorsState.agingSummary != null) ...[
+            _AgingBucketsRow(
+              summary: debtorsState.agingSummary!,
+              selectedUmur: debtorsState.umur,
+              onSelect: (bucket) => ref
+                  .read(debtorsListProvider.notifier)
+                  .setUmur(debtorsState.umur == bucket ? null : bucket),
+            ),
+            const SizedBox(height: 12),
+          ],
+
           Row(
             children: [
               _FilterChipPill(
@@ -729,6 +751,41 @@ class _ReceivablesSubTabState extends ConsumerState<_ReceivablesSubTab> {
               ),
             ],
           ),
+          if (!_showHistory) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 30,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  _FilterChipPill(
+                    label: 'Terbesar',
+                    selected: debtorsState.sortBy == 'SisaPiutang',
+                    onTap: () => ref
+                        .read(debtorsListProvider.notifier)
+                        .setSortBy('SisaPiutang'),
+                  ),
+                  const SizedBox(width: 6),
+                  _FilterChipPill(
+                    label: 'Terlama',
+                    selected: debtorsState.sortBy == 'umur',
+                    onTap: () => ref
+                        .read(debtorsListProvider.notifier)
+                        .setSortBy('umur'),
+                  ),
+                  if (debtorsState.umur != null) ...[
+                    const SizedBox(width: 6),
+                    _FilterChipPill(
+                      label: 'Reset Umur (${debtorsState.umur} hr)',
+                      selected: true,
+                      onTap: () =>
+                          ref.read(debtorsListProvider.notifier).setUmur(null),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           _SearchInput(
             key: ValueKey(_showHistory),
@@ -829,6 +886,33 @@ class _ReceivablesSubTabState extends ConsumerState<_ReceivablesSubTab> {
                               fontSize: 11,
                               color: atlas.textSecondary,
                             ),
+                          ),
+                        ],
+                        if (c.umurHari != null || c.jumlahNota > 0) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              if (c.umurHari != null) ...[
+                                AtlasBadge(
+                                  label: '${c.umurHari} HARI',
+                                  color: c.umurHari! > 60
+                                      ? atlas.danger
+                                      : (c.umurHari! > 30
+                                          ? atlas.warning
+                                          : atlas.success),
+                                  mono: true,
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              if (c.jumlahNota > 0)
+                                Text(
+                                  '${c.jumlahNota} nota belum lunas',
+                                  style: AppTheme.monoStyle.copyWith(
+                                    fontSize: 10,
+                                    color: atlas.textMuted,
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
                       ],
@@ -956,6 +1040,20 @@ class _ReceivablesSubTabState extends ConsumerState<_ReceivablesSubTab> {
                       color: atlas.accentBlue,
                       mono: true,
                     ),
+                    if (rep.noReferensi.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Ref: ${rep.noReferensi}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.monoStyle.copyWith(
+                            fontSize: 10,
+                            color: atlas.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -974,6 +1072,439 @@ class _ReceivablesSubTabState extends ConsumerState<_ReceivablesSubTab> {
                   '${formatDateTime(rep.createdAt)} · @${rep.kasir}${rep.keterangan.isNotEmpty ? ' · ${rep.keterangan}' : ''}',
                   style: TextStyle(fontSize: 11, color: atlas.textMuted),
                 ),
+              ],
+            ),
+          ),
+        ),
+      if (paged.hasMore) _LoadMoreSpinner(color: atlas.accentBlue),
+    ];
+  }
+}
+
+class _AgingBucketsRow extends StatelessWidget {
+  const _AgingBucketsRow({
+    required this.summary,
+    required this.selectedUmur,
+    required this.onSelect,
+  });
+
+  final ReceivablesAgingSummary summary;
+  final String? selectedUmur;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final atlas = AtlasColors.of(context);
+    final buckets = [
+      ('0-30', '0–30 Hari', summary.u0_30, atlas.success),
+      ('31-60', '31–60 Hari', summary.u31_60, atlas.warning),
+      ('61+', '>60 Hari', summary.u61Plus, atlas.danger),
+    ];
+
+    return Row(
+      children: [
+        for (var i = 0; i < buckets.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => onSelect(buckets[i].$1),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: selectedUmur == buckets[i].$1
+                      ? buckets[i].$4.withValues(alpha: 0.14)
+                      : atlas.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: selectedUmur == buckets[i].$1
+                        ? buckets[i].$4.withValues(alpha: 0.6)
+                        : atlas.border,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      buckets[i].$2,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: buckets[i].$4,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      formatRupiah(buckets[i].$3),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.monoStyle.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: atlas.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _PurchasesSuppliersSubTab extends ConsumerStatefulWidget {
+  const _PurchasesSuppliersSubTab();
+
+  @override
+  ConsumerState<_PurchasesSuppliersSubTab> createState() =>
+      _PurchasesSuppliersSubTabState();
+}
+
+class _PurchasesSuppliersSubTabState
+    extends ConsumerState<_PurchasesSuppliersSubTab> {
+  static final _dateFmt = DateFormat('dd MMM', 'id_ID');
+  bool _showSuppliers = false;
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 240) {
+      if (_showSuppliers) {
+        ref.read(suppliersListProvider.notifier).loadMore();
+      } else {
+        ref.read(purchasesListProvider.notifier).loadMore();
+      }
+    }
+  }
+
+  Future<void> _pickDateRange(PurchasesListState state) async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: now,
+      initialDateRange: state.dateFrom != null && state.dateTo != null
+          ? DateTimeRange(start: state.dateFrom!, end: state.dateTo!)
+          : DateTimeRange(
+              start: now.subtract(const Duration(days: 29)),
+              end: now,
+            ),
+    );
+    if (picked != null) {
+      await ref
+          .read(purchasesListProvider.notifier)
+          .setDateRange(picked.start, picked.end);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final purchasesState = ref.watch(purchasesListProvider);
+    final suppliersState = ref.watch(suppliersListProvider);
+    final atlas = AtlasColors.of(context);
+    final hasRange =
+        purchasesState.dateFrom != null && purchasesState.dateTo != null;
+
+    return RefreshIndicator(
+      color: atlas.accentBlue,
+      onRefresh: () => _showSuppliers
+          ? ref.read(suppliersListProvider.notifier).loadInitial()
+          : ref.read(purchasesListProvider.notifier).loadInitial(),
+      child: ListView(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
+        children: [
+          Row(
+            children: [
+              _FilterChipPill(
+                label: 'Riwayat Beli',
+                selected: !_showSuppliers,
+                onTap: () => setState(() => _showSuppliers = false),
+              ),
+              const SizedBox(width: 6),
+              _FilterChipPill(
+                label: 'Supplier',
+                selected: _showSuppliers,
+                onTap: () => setState(() => _showSuppliers = true),
+              ),
+              const Spacer(),
+              Text(
+                _showSuppliers
+                    ? '${formatNumber(suppliersState.paged.total)} supplier'
+                    : '${formatNumber(purchasesState.paged.total)} faktur',
+                style: AppTheme.monoStyle.copyWith(
+                  fontSize: 11,
+                  color: atlas.textMuted,
+                ),
+              ),
+            ],
+          ),
+          if (!_showSuppliers) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _FilterChipPill(
+                  label: hasRange
+                      ? '${_dateFmt.format(purchasesState.dateFrom!)} – ${_dateFmt.format(purchasesState.dateTo!)}'
+                      : 'Pilih Tanggal',
+                  selected: hasRange,
+                  onTap: () => _pickDateRange(purchasesState),
+                ),
+                if (hasRange) ...[
+                  const SizedBox(width: 6),
+                  _FilterChipPill(
+                    label: 'Reset',
+                    selected: false,
+                    onTap: () => ref
+                        .read(purchasesListProvider.notifier)
+                        .setDateRange(null, null),
+                  ),
+                ],
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          _SearchInput(
+            key: ValueKey('purch_$_showSuppliers'),
+            hintText: _showSuppliers
+                ? 'Cari nama supplier...'
+                : 'Cari no. faktur, supplier, atau nama barang...',
+            onChanged: (q) {
+              if (_showSuppliers) {
+                ref.read(suppliersListProvider.notifier).setQuery(q);
+              } else {
+                ref.read(purchasesListProvider.notifier).setQuery(q);
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          if (_showSuppliers)
+            ..._buildSuppliersList(suppliersState.paged, atlas)
+          else
+            ..._buildPurchasesList(purchasesState.paged, atlas),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildPurchasesList(
+    PagedState<PurchaseRecord> paged,
+    AtlasColors atlas,
+  ) {
+    final items = paged.items;
+    if (paged.isLoading && items.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: atlas.accentBlue,
+            ),
+          ),
+        ),
+      ];
+    }
+    if (paged.error != null && items.isEmpty) {
+      return [
+        EmptyErrorView(
+          title: 'Gagal Memuat Pembelian',
+          message: paged.error!,
+          isError: true,
+          onRetry: () => ref.read(purchasesListProvider.notifier).loadInitial(),
+        ),
+      ];
+    }
+    if (items.isEmpty) {
+      return const [
+        EmptyErrorView(message: 'Belum ada riwayat pembelian yang sesuai.'),
+      ];
+    }
+
+    return [
+      for (final p in items)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => showPurchaseDetailSheet(context, purchase: p),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: atlas.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: atlas.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              p.namaSupplier,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: atlas.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              p.invoiceAsli.isNotEmpty
+                                  ? '${p.nomorFaktur} · ${p.invoiceAsli}'
+                                  : p.nomorFaktur,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.monoStyle.copyWith(
+                                fontSize: 11,
+                                color: atlas.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        formatRupiah(p.totalPembelian),
+                        style: AppTheme.monoStyle.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: atlas.accentBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      AtlasBadge(
+                        label: '${p.items.length} ITEM',
+                        color: atlas.success,
+                        mono: true,
+                      ),
+                      const Spacer(),
+                      Text(
+                        '@${p.kasir} · ${formatDateTime(p.tanggal)}',
+                        style: AppTheme.monoStyle.copyWith(
+                          fontSize: 10,
+                          color: atlas.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      if (paged.hasMore) _LoadMoreSpinner(color: atlas.accentBlue),
+    ];
+  }
+
+  List<Widget> _buildSuppliersList(
+    PagedState<SupplierItem> paged,
+    AtlasColors atlas,
+  ) {
+    final items = paged.items;
+    if (paged.isLoading && items.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: atlas.accentBlue,
+            ),
+          ),
+        ),
+      ];
+    }
+    if (paged.error != null && items.isEmpty) {
+      return [
+        EmptyErrorView(
+          title: 'Gagal Memuat Supplier',
+          message: paged.error!,
+          isError: true,
+          onRetry: () => ref.read(suppliersListProvider.notifier).loadInitial(),
+        ),
+      ];
+    }
+    if (items.isEmpty) {
+      return const [
+        EmptyErrorView(message: 'Tidak ada data supplier.'),
+      ];
+    }
+
+    return [
+      for (final s in items)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: atlas.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: atlas.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.nama,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: atlas.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (s.kota.isNotEmpty)
+                      AtlasBadge(
+                        label: s.kota.toUpperCase(),
+                        color: atlas.accentBlue,
+                        mono: true,
+                      ),
+                  ],
+                ),
+                if (s.telepon.isNotEmpty || s.alamat.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      if (s.telepon.isNotEmpty) s.telepon,
+                      if (s.alamat.isNotEmpty) s.alamat,
+                    ].join(' · '),
+                    style: TextStyle(fontSize: 11, color: atlas.textSecondary),
+                  ),
+                ],
               ],
             ),
           ),

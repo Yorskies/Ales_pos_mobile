@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile_pos/core/security/app_lock_provider.dart';
+import 'package:mobile_pos/core/security/biometric_lock_screen.dart';
 import 'package:mobile_pos/core/theme/app_theme.dart';
 import 'package:mobile_pos/core/theme/theme_provider.dart';
 import 'package:mobile_pos/features/account/account_screen.dart';
@@ -10,20 +12,76 @@ import 'package:mobile_pos/features/dashboard/home_screen.dart';
 import 'package:mobile_pos/features/inventory_receivables/stock_receivables_screen.dart';
 import 'package:mobile_pos/features/transactions/transactions_screen.dart';
 
-class PosMonitorApp extends ConsumerWidget {
+class PosMonitorApp extends ConsumerStatefulWidget {
   const PosMonitorApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PosMonitorApp> createState() => _PosMonitorAppState();
+}
+
+class _PosMonitorAppState extends ConsumerState<PosMonitorApp>
+    with WidgetsBindingObserver {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      if (ref.read(authProvider).status == AuthStatus.authenticated) {
+        ref.read(appLockProvider.notifier).onAppPaused();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
+    final lock = ref.watch(appLockProvider);
     final themeMode = ref.watch(themeModeProvider);
 
+    ref.listen<AuthState>(authProvider, (prev, next) {
+      if (prev?.status == AuthStatus.unauthenticated &&
+          next.status == AuthStatus.authenticated) {
+        ref.read(appLockProvider.notifier).markUnlockedAfterLogin();
+      } else if (next.status == AuthStatus.unauthenticated) {
+        ref.read(appLockProvider.notifier).clearLockState();
+        _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      }
+    });
+
+    final isAuthenticated = auth.status == AuthStatus.authenticated;
+    final showLockOverlay = isAuthenticated && lock.initialized && lock.isLocked;
+
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'POS_ALES Monitor',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
+      builder: (context, child) {
+        if (!showLockOverlay) return child ?? const SizedBox.shrink();
+        return Stack(
+          children: [
+            Offstage(
+              offstage: true,
+              child: child ?? const SizedBox.shrink(),
+            ),
+            const Positioned.fill(child: BiometricLockScreen()),
+          ],
+        );
+      },
       home: switch (auth.status) {
         AuthStatus.initializing => const _SplashScreen(),
         AuthStatus.unauthenticated => const LoginScreen(),
@@ -31,7 +89,8 @@ class PosMonitorApp extends ConsumerWidget {
             message: auth.errorMessage ??
                 'Tidak dapat terhubung ke server saat memulihkan sesi.',
           ),
-        AuthStatus.authenticated => const _MainShell(),
+        AuthStatus.authenticated =>
+          lock.initialized ? const _MainShell() : const _SplashScreen(),
       },
     );
   }

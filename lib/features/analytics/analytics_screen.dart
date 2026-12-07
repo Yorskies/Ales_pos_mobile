@@ -10,6 +10,7 @@ import 'package:mobile_pos/core/widgets/empty_error_view.dart';
 import 'package:mobile_pos/core/widgets/kpi_card.dart';
 import 'package:mobile_pos/features/analytics/analytics_models.dart';
 import 'package:mobile_pos/features/analytics/analytics_provider.dart';
+import 'package:mobile_pos/features/daily_recap/daily_recap_screen.dart';
 
 class AnalyticsScreen extends ConsumerStatefulWidget {
   const AnalyticsScreen({super.key});
@@ -80,10 +81,34 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       ),
                     ),
                   ),
-                  AtlasBadge(
-                    label: filter.label.toUpperCase(),
-                    color: atlas.accentBlue,
-                    mono: true,
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const DailyRecapScreen(),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: atlas.accentBlue.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: atlas.accentBlue.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Text(
+                        'Rekap Harian',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: atlas.accentBlue,
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   InkWell(
@@ -445,18 +470,35 @@ class _FinancialTabState extends ConsumerState<_FinancialTab> {
                       const SizedBox(height: 8),
                       for (final m in f.byPaymentMethod)
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          padding: const EdgeInsets.symmetric(vertical: 5),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                child: Text(
-                                  '${m.metode} (${m.transaksi} nota)',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: atlas.textSecondary,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      m.jumlahPelunasan > 0
+                                          ? '${m.metode} (${m.transaksi} nota · ${m.jumlahPelunasan} pelunasan)'
+                                          : '${m.metode} (${m.transaksi} nota)',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: atlas.textSecondary,
+                                      ),
+                                    ),
+                                    if (m.pelunasan > 0)
+                                      Text(
+                                        'Penjualan ${formatRupiah(m.penjualan)} · Pelunasan ${formatRupiah(m.pelunasan)}',
+                                        style: AppTheme.monoStyle.copyWith(
+                                          fontSize: 10,
+                                          color: atlas.textMuted,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
                                 formatRupiah(m.jumlah),
                                 style: AppTheme.monoStyle.copyWith(

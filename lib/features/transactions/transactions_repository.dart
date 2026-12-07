@@ -13,6 +13,7 @@ class TransactionsRepository {
   Future<PaginatedResult<TransactionRow>> fetchTransactions({
     String search = '',
     bool hasDebtOnly = false,
+    String? metode,
     DateTime? date,
     int page = 1,
     int perPage = 20,
@@ -22,6 +23,7 @@ class TransactionsRepository {
       'per_page': perPage,
       if (search.trim().isNotEmpty) 'search': search.trim(),
       if (hasDebtOnly) 'has_debt': 'true',
+      if (metode != null && metode.isNotEmpty) 'metode': metode,
       if (date != null) ...{
         'year': date.year,
         'month': date.month,

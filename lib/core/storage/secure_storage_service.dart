@@ -9,6 +9,7 @@ class SecureStorageService {
   static const _keyToken = 'auth_token';
   static const _keyBaseUrl = 'api_base_url';
   static const _keyThemeMode = 'theme_mode';
+  static const _keyBiometricEnabled = 'biometric_lock_enabled';
 
   Future<String?> readToken() => _storage.read(key: _keyToken);
 
@@ -26,4 +27,10 @@ class SecureStorageService {
 
   Future<void> saveThemeMode(String mode) =>
       _storage.write(key: _keyThemeMode, value: mode);
+
+  Future<bool> readBiometricEnabled() async =>
+      (await _storage.read(key: _keyBiometricEnabled)) == '1';
+
+  Future<void> saveBiometricEnabled(bool enabled) =>
+      _storage.write(key: _keyBiometricEnabled, value: enabled ? '1' : '0');
 }

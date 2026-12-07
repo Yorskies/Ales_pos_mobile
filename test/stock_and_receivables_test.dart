@@ -46,6 +46,11 @@ void main() {
               200,
               headers: headers,
             ),
+          '/reports/receivables' => ResponseBody.fromString(
+              '{"success":true,"data":[{"ID_Customer":"c1","NamaCustomer":"Pak Budi","Alamat":"Jl. Tani 1","Telepon":"081234","LevelHarga":2,"SisaPiutang":350000,"sisa_nota":350000,"jumlah_nota":2,"nota_tertua":"2026-09-25 10:00:00","umur_hari":73,"umur":{"0-30":50000,"31-60":0,"61+":300000}}],"total":25,"summary":{"pelanggan":25,"saldo":900000,"sisa_nota":850000,"umur":{"0-30":200000,"31-60":150000,"61+":500000},"difilter":true}}',
+              200,
+              headers: headers,
+            ),
           '/customers' => ResponseBody.fromString(
               '{"data":[{"ID_Customer":"c1","NamaCustomer":"Pak Budi","Alamat":"Jl. Tani 1","Telepon":"081234","LevelHarga":2,"SisaPiutang":350000}],"current_page":1,"last_page":2,"per_page":20,"total":22}',
               200,
@@ -63,6 +68,21 @@ void main() {
             ),
           '/customers/c1/repayments' => ResponseBody.fromString(
               '{"success":true,"data":[{"id":"rep1","NomorBukti":"BYR-2612-001","MetodeBayar":"Tunai","Usern":"admin","JumlahBayar":100000,"SisaPiutangSebelumnya":450000,"SisaPiutangSekarang":350000,"Keterangan":"Cicilan","created_at":"2026-12-06 09:00:00"}],"meta":{"current_page":1,"last_page":1,"per_page":25,"total":1}}',
+              200,
+              headers: headers,
+            ),
+          '/inventory/purchases' => ResponseBody.fromString(
+              '{"success":true,"data":[{"ID_Pembelian":"buy1","NomorFaktur":"BUY-20261206","InvoiceAsli":"SUP-99","Tanggal":"2026-12-06 14:00:00","NamaSupplier":"CV Agro","TotalPembelian":1200000,"Keterangan":"Stok awal","Usern":"admin","detail":[{"KodeItem":"U01","NamaItem":"Urea 50kg","Satuan":"SAK","Jumlah":10,"HargaBeliSatuan":120000,"TotalHargaBeli":1200000}]}],"meta":{"current_page":1,"last_page":1,"per_page":20,"total":1}}',
+              200,
+              headers: headers,
+            ),
+          '/inventory/suppliers' => ResponseBody.fromString(
+              '{"success":true,"data":[{"ID_Supplier":"s1","NamaSupplier":"CV Agro","Telepon":"081111","Alamat":"Jl. Gudang 2","Kota":"Medan"}],"meta":{"current_page":1,"last_page":1,"per_page":20,"total":1}}',
+              200,
+              headers: headers,
+            ),
+          '/sales/transactions/search-by-item' => ResponseBody.fromString(
+              '{"success":true,"data":[{"ID_Penjualan":"p9","NomorFaktur":"INV-99","Tanggal":"2026-12-06 15:00:00","NamaCustomer":"Pak Ahmad","TotalPenjualan":280000,"Kasir":"kasir1","Jumlah":2,"Satuan":"SAK"}]}',
               200,
               headers: headers,
             ),
@@ -88,6 +108,21 @@ void main() {
       expect(summary.totalPiutang, 500000);
       expect(summary.topDebtor?.nama, 'Pak Budi');
 
+      final aging = await repo.fetchReceivablesAging(
+        umur: '61+',
+        sortBy: 'umur',
+        page: 1,
+        perPage: 20,
+      );
+      expect(aging.items.single.umurHari, 73);
+      expect(aging.items.single.jumlahNota, 2);
+      expect(aging.summary.u61Plus, 500000);
+      expect(aging.hasMore, isTrue);
+      final agingReq = adapter.requests
+          .firstWhere((r) => r.path == '/reports/receivables');
+      expect(agingReq.queryParameters['umur'], '61+');
+      expect(agingReq.queryParameters['sort_by'], 'umur');
+
       final debtors = await repo.fetchDebtors(query: 'Budi');
       expect(debtors.items.single.sisaPiutang, 350000);
       expect(debtors.total, 22);
@@ -102,6 +137,29 @@ void main() {
       expect(debtDetail.saldoDiLuarNota, 50000);
       expect(debtDetail.unpaidTransactions.single.nomorFaktur, 'INV-11');
       expect(debtDetail.repayments.single.nomorBukti, 'BYR-2612-001');
+
+      final purchases = await repo.fetchPurchases(
+        query: 'Agro',
+        dateFrom: DateTime(2026, 12, 1),
+        dateTo: DateTime(2026, 12, 7),
+      );
+      expect(purchases.items.single.namaSupplier, 'CV Agro');
+      expect(purchases.items.single.items.single.totalHargaBeli, 1200000);
+      final purchReq =
+          adapter.requests.firstWhere((r) => r.path == '/inventory/purchases');
+      expect(purchReq.queryParameters['date_from'], '2026-12-01');
+      expect(purchReq.queryParameters['date_to'], '2026-12-07');
+
+      final suppliers = await repo.fetchSuppliers(query: 'Agro');
+      expect(suppliers.items.single.kota, 'Medan');
+
+      final traces = await repo.fetchSalesByItem(itemId: 'i1', days: 90);
+      expect(traces.single.nomorFaktur, 'INV-99');
+      expect(traces.single.namaCustomer, 'Pak Ahmad');
+      final traceReq = adapter.requests
+          .firstWhere((r) => r.path == '/sales/transactions/search-by-item');
+      expect(traceReq.queryParameters['item_id'], 'i1');
+      expect(traceReq.queryParameters['days'], 90);
     });
   });
 }

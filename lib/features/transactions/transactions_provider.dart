@@ -55,18 +55,22 @@ class SalesListState {
     this.paged = const PagedState<TransactionRow>(),
     this.search = '',
     this.hasDebtOnly = false,
+    this.metode,
     this.date,
   });
 
   final PagedState<TransactionRow> paged;
   final String search;
   final bool hasDebtOnly;
+  final String? metode;
   final DateTime? date;
 
   SalesListState copyWith({
     PagedState<TransactionRow>? paged,
     String? search,
     bool? hasDebtOnly,
+    String? metode,
+    bool clearMetode = false,
     DateTime? date,
     bool clearDate = false,
   }) {
@@ -74,6 +78,7 @@ class SalesListState {
       paged: paged ?? this.paged,
       search: search ?? this.search,
       hasDebtOnly: hasDebtOnly ?? this.hasDebtOnly,
+      metode: clearMetode ? null : (metode ?? this.metode),
       date: clearDate ? null : (date ?? this.date),
     );
   }
@@ -109,6 +114,13 @@ class SalesListNotifier extends Notifier<SalesListState> {
     return loadInitial();
   }
 
+  Future<void> setMetode(String? metode) {
+    state = (metode == null || metode.isEmpty)
+        ? state.copyWith(clearMetode: true)
+        : state.copyWith(metode: metode);
+    return loadInitial();
+  }
+
   Future<void> setDate(DateTime? date) {
     state = date == null
         ? state.copyWith(clearDate: true)
@@ -132,6 +144,7 @@ class SalesListNotifier extends Notifier<SalesListState> {
           .fetchTransactions(
             search: state.search,
             hasDebtOnly: state.hasDebtOnly,
+            metode: state.metode,
             date: state.date,
             page: page,
           );

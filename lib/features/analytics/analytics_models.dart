@@ -5,17 +5,31 @@ class PaymentMethodStat {
     required this.metode,
     required this.jumlah,
     required this.transaksi,
+    this.penjualan = 0,
+    this.pelunasan = 0,
+    this.jumlahPelunasan = 0,
   });
 
   final String metode;
+  final double penjualan;
+  final double pelunasan;
   final double jumlah;
   final int transaksi;
+  final int jumlahPelunasan;
 
   factory PaymentMethodStat.fromJson(Map<String, dynamic> json) {
+    final jumlah = asDouble(json['jumlah']);
+    final pelunasan = asDouble(json['pelunasan']);
+    final penjualan = json.containsKey('penjualan')
+        ? asDouble(json['penjualan'])
+        : (jumlah - pelunasan);
     return PaymentMethodStat(
       metode: json['metode']?.toString() ?? '-',
-      jumlah: asDouble(json['jumlah']),
+      penjualan: penjualan,
+      pelunasan: pelunasan,
+      jumlah: jumlah,
       transaksi: asInt(json['transaksi']),
+      jumlahPelunasan: asInt(json['jumlah_pelunasan']),
     );
   }
 }
